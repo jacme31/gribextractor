@@ -269,12 +269,16 @@ def boucle_grib():
                     continue
                 if GRIBD.stop_event.is_set():
                     return
+                '''
+                # Test index not more mandatory with herbie release 2026.11.0 
+                # (include Let HerbieWait wait for the index file by @kadnaoui in #570)
                 if herbie.idx is None and herbie.grib_source != "local":
                     logger.info("Index pas encore disponible pour %s ; nouvelle vérification dans %s secondes",
                                 description, DELAI_NOUVEL_ESSAI)
                     if GRIBD.stop_event.wait(DELAI_NOUVEL_ESSAI):
                        return
                     continue
+                '''
                 fichier = herbie.download(GRIBD.subsetstring, verbose=verbose_flag,
                                           errors='raise')
                 if chkgribfile(fichier):

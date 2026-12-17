@@ -12,7 +12,7 @@ services:
     container_name: gribextractor
     build:
       context: .
-    image: gribextractor:pr554
+    image: gribextractor
     ports:
       - 5959:5959
     volumes:

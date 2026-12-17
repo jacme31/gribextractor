@@ -38,7 +38,6 @@ python gribextractor.py
 
 The web interface will be available at `http://localhost:5959`
 
-**⚠️ Note on Herbie dependency**: Currently, `requirements.txt` includes a development version of Herbie from [PR#554](https://github.com/blaylockbk/Herbie/pull/554) to improve error handling when sources fail. Once this PR is merged into the main Herbie release, the requirements will be updated to use the stable version.
 
 ### Docker Deployment
 
@@ -104,13 +103,6 @@ The dashboard displays:
 
 ## Known Issues & Limitations
 
-### Index File Availability
-
-Occasionally, `HerbieWait` returns successfully but the GRIB index file (`.idx`) is missing, causing subsequent downloads to fail. This occurs because the data file and index file are not always available simultaneously.
-
-**Workaround**: The application checks for index file presence and treats missing indices as availability timeouts.
-
-**Related issue**: [blaylockbk/Herbie#569](https://github.com/blaylockbk/Herbie/issues/569) - Proposed enhancement to `HerbieWait` for robust index checking.
 
 ## Dependencies
 
