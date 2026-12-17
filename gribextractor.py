@@ -25,7 +25,7 @@ import pygrib
 import logging
 
 AUCUN_ECHEC = "Aucune échéance abandonnée"
-MAX_TENTATIVES = 4
+MAX_TENTATIVES = 3
 SOURCES_GFS = {"aws", "google", "azure", "nomads", "ncar_rda"}
 
 TEXT = {
@@ -262,7 +262,8 @@ def boucle_grib():
                     herbie = HerbieWait(run, model="gfs", product="pgrb2.0p25",
                                         priority=PRIORITY,
                                         wait_for="120s", check_interval="30s",
-                                        verbose=verbose_flag, fxx=fxx)
+                                        verbose=verbose_flag, fxx=fxx,
+                                        wait_for_index=True)
                 except TimeoutError:
                     logger.info("File not yet available for %s; continuing to wait",
                                 description.replace("numéro de run=", "run="))

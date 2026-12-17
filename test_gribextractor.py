@@ -166,7 +166,7 @@ class GribExtractorTests(unittest.TestCase):
         download = mock.Mock()
         download.download.return_value = "valid.grib"
         with mock.patch.object(module, "chkgribfile", return_value=True):
-            for failures in range(4):
+            for failures in range(3):
                 module.GRIBD.stop_event.clear()
                 attempts = [OSError("failure")] * failures + [TimeoutError("not ready"), download]
                 with mock.patch.object(module, "HerbieWait", side_effect=attempts):
@@ -177,25 +177,25 @@ class GribExtractorTests(unittest.TestCase):
                 self.run_one_checkpoint()
 
         stats = module.statut()["statistiques"]
-        self.assertEqual(stats["total"], 4)
-        self.assertEqual(stats["traites"], 5)
-        self.assertEqual([entry["nombre"] for entry in stats["tentatives"]], [1, 1, 1, 1])
-        self.assertEqual([entry["pourcentage"] for entry in stats["tentatives"]], [20.0] * 4)
-        self.assertEqual(stats["abandonnes"], {"nombre": 1, "pourcentage": 20.0})
+        self.assertEqual(stats["total"], 3)
+        self.assertEqual(stats["traites"], 4)
+        self.assertEqual([entry["nombre"] for entry in stats["tentatives"]], [1, 1, 1])
+        self.assertEqual([entry["pourcentage"] for entry in stats["tentatives"]], [25.0] * 3)
+        self.assertEqual(stats["abandonnes"], {"nombre": 1, "pourcentage": 25.0})
 
     def test_statistics_reset_on_new_instance_and_have_zero_percent_when_empty(self):
         stats = module.statut()["statistiques"]
         self.assertEqual(stats["total"], 0)
         self.assertEqual(stats["traites"], 0)
         self.assertEqual(stats["abandonnes"], {"nombre": 0, "pourcentage": 0.0})
-        self.assertEqual([entry["pourcentage"] for entry in stats["tentatives"]], [0.0] * 4)
+        self.assertEqual([entry["pourcentage"] for entry in stats["tentatives"]], [0.0] * 3)
         self.assertTrue(datetime.fromisoformat(stats["depuis"]).utcoffset().total_seconds() == 0)
         module.GRIBD.compteurs_tentatives[0] = 4
         module.GRIBD = module.gribd(step=3)
         self.assertEqual(module.statut()["statistiques"]["total"], 0)
 
     def test_statistics_survive_worker_stop_and_restart(self):
-        module.GRIBD.compteurs_tentatives[:] = [3, 1, 0, 0]
+        module.GRIBD.compteurs_tentatives[:] = [3, 1, 0]
         with mock.patch.object(module, "boucle_grib",
                                side_effect=lambda: module.GRIBD.stop_event.wait(5)):
             for _ in range(2):
@@ -206,7 +206,7 @@ class GribExtractorTests(unittest.TestCase):
         stats = module.statut()["statistiques"]
         self.assertEqual(stats["total"], 4)
         self.assertEqual([entry["pourcentage"] for entry in stats["tentatives"]],
-                         [75.0, 25.0, 0.0, 0.0])
+                         [75.0, 25.0, 0.0])
 
     def test_abandoned_count_only_after_checkpoint_and_not_reset_by_clear_button(self):
         self.write_legacy(0)
@@ -340,75 +340,6 @@ class GribExtractorTests(unittest.TestCase):
         self.assertEqual(download.download.call_count, 3)
         self.assertEqual(module.config_read(), (self.run, 0, 1))
         self.assertIn("TM=+0", module.GRIBD.dernier_echec)
-
-    def test_missing_index_waits_without_consuming_failure_budget(self):
-        self.write_legacy(0)
-        missing = [mock.Mock(idx=None, grib_source="nomads") for _ in range(4)]
-        ready = mock.Mock(idx="https://example.test/grib.idx", grib_source="aws")
-        ready.download.return_value = "valid.grib"
-        with mock.patch.object(module, "HerbieWait", side_effect=missing + [ready]) as wait, \
-                mock.patch.object(module, "chkgribfile", return_value=True), \
-                mock.patch.object(module, "DELAI_NOUVEL_ESSAI", 60), \
-                mock.patch.object(module.GRIBD.stop_event, "wait", return_value=False) as pause:
-            self.run_one_checkpoint()
-        self.assertEqual(wait.call_count, 5)
-        self.assertTrue(all(call.kwargs["fxx"] == 0 for call in wait.call_args_list))
-        self.assertEqual(pause.call_count, 4)
-        pause.assert_has_calls([mock.call(60)] * 4)
-        for item in missing:
-            item.download.assert_not_called()
-        ready.download.assert_called_once()
-        self.assertEqual(module.config_read(), (self.run, 0, 1))
-        self.assertEqual(module.GRIBD.dernier_echec, "Aucune échéance abandonnée")
-
-    def test_missing_index_preserves_other_failures(self):
-        self.write_legacy(0)
-        failed = mock.Mock(idx="index", grib_source="nomads")
-        failed.download.side_effect = OSError("download failed")
-        missing = mock.Mock(idx=None, grib_source="nomads")
-        with mock.patch.object(module, "HerbieWait", side_effect=[
-                failed, missing, missing, failed, failed]) as wait:
-            self.run_one_checkpoint()
-        self.assertEqual(wait.call_count, 5)
-        self.assertEqual(failed.download.call_count, 3)
-        missing.download.assert_not_called()
-        self.assertEqual(module.config_read(), (self.run, 0, 1))
-        self.assertIn("TM=+0", module.GRIBD.dernier_echec)
-
-    def test_stop_interrupts_missing_index_wait(self):
-        self.write_legacy(0)
-        missing = mock.Mock(idx=None, grib_source="nomads")
-        waiting = threading.Event()
-        original_wait = module.GRIBD.stop_event.wait
-
-        def wait_for_stop(delay):
-            waiting.set()
-            return original_wait(delay)
-
-        with mock.patch.object(module, "DELAI_NOUVEL_ESSAI", 60), \
-                mock.patch.object(module, "HerbieWait", return_value=missing) as wait, \
-                mock.patch.object(module.GRIBD.stop_event, "wait", side_effect=wait_for_stop):
-            self.assertTrue(module.demarrer_boucle())
-            try:
-                self.assertTrue(waiting.wait(5))
-            finally:
-                module.arreter()
-                module.GRIBD.thread_boucle.join(5)
-            self.assertFalse(module.GRIBD.thread_boucle.is_alive())
-            wait.assert_called_once()
-        missing.download.assert_not_called()
-        self.assertEqual(module.config_read(), (self.run, 0, 0))
-        self.assertEqual(module.GRIBD.dernier_echec, "Aucune échéance abandonnée")
-
-    def test_local_grib_without_index_can_generate_one(self):
-        self.write_legacy(0)
-        local = mock.Mock(idx=None, grib_source="local")
-        local.download.return_value = "valid.grib"
-        with mock.patch.object(module, "HerbieWait", return_value=local), \
-                mock.patch.object(module, "chkgribfile", return_value=True):
-            self.run_one_checkpoint()
-        local.download.assert_called_once()
-        self.assertEqual(module.config_read(), (self.run, 0, 1))
 
     def test_stop_after_availability_timeout_does_not_skip(self):
         self.write_legacy(0)

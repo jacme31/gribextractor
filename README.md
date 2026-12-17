@@ -74,7 +74,7 @@ Set these in `compose.yaml` (Docker) or pass them when running locally:
 ### Download Management
 
 - **Availability checking**: Uses `HerbieWait` with configurable timeout (default: 120 seconds) to wait for files
-- **Automatic retry**: Failed downloads (other than timeouts) trigger up to 4 retry attempts with 60/120/180-second delays
+- **Automatic retry**: Failed downloads trigger up to 3 attempts with 60/120-second delays; availability timeouts do not consume an attempt
 - **Timeout persistence**: Availability timeouts don't consume failure budget and are retried indefinitely
 - **Checkpoint recovery**: Saves progress so interrupted downloads can resume from the last successful download
 

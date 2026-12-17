@@ -18,7 +18,7 @@ preserved when changing languages. Unsupported values prevent startup.
   hour is checked again indefinitely; availability timeouts do not consume
   the failure budget. The stop button can interrupt between checks.
 - Other availability errors, download errors and invalid GRIB files count
-  toward four failed attempts, with delays of 60, 120 and 180 seconds. After the fourth
+  toward three failed attempts, with delays of 60 and 120 seconds. After the third
   failure, the forecast hour is skipped and logged; the most recent skipped
   hour is also displayed on the status page and persisted. The status page
   button clears this indication without changing the saved download position
